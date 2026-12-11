@@ -8,13 +8,13 @@
   --primary-600: #4338ca;
   --primary-50: #eef2ff;
   --primary-100: #e0e7ff;
-  --success: #16a34a;
+  --success: #16a34a; 
   --success-50: #dcfce7;
   --warning: #d97706;
   --warning-50: #fef3c7;
   --danger: #dc2626;
   --danger-50: #fee2e2;
-  --info: #0284c7;
+  --info: #0284c7; 
   --info-50: #e0f2fe;
 
   --bg: #f5f6fa;
@@ -553,4 +553,44 @@ textarea.input { height: auto; padding: 10px 12px; resize: vertical; }
   .dropdown__menu { position: fixed; top: calc(var(--topbar-h) + 6px); left: 14px; right: 14px; width: auto; }
   .dropdown__menu--sm { left: auto; width: 200px; }
   .input-icon .input { min-width: 0; width: 100%; }
+}
+
+
+/* ================= FEE MANAGEMENT ADDITIONS ================= */
+.fee-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fee-actions .icon-btn {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.fee-actions .icon-btn:hover {
+  background: var(--primary-50);
+  color: var(--primary);
+}
+.fee-actions .fee-delete {
+  color: var(--danger);
+}
+.fee-actions .fee-delete:hover {
+  background: var(--danger-50);
+  color: var(--danger);
+}
+#issuedFeeSearch {
+  width: min(100%, 280px);
+}
+#issuedFeeBody .row-actions .icon-btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+#issuedFeeBody .row-actions .icon-btn:hover {
+  background: var(--primary-50);
+  color: var(--primary);
+}
+@media (max-width: 640px) {
+  .fee-actions { gap: 3px; }
+  .fee-actions .btn { padding: 0 9px; }
 }
