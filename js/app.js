@@ -141,6 +141,13 @@
   };
   if (!store.get("students", null)) store.set("students", state.students);
 
+  // Classes: [{ name, room, teacher (teacher id) }] — CLASSES (names) is kept in sync in place
+  state.classes = store.get("classes", null) ||
+    CLASSES.map((name, i) => ({ name, room: String(101 + i), teacher: state.teachers[i % state.teachers.length].id }));
+  const syncClassNames = () => CLASSES.splice(0, CLASSES.length, ...state.classes.map((c) => c.name));
+  const saveClasses = () => { store.set("classes", state.classes); syncClassNames(); };
+  syncClassNames();
+
   if (!state.fees) {
     seed = 99;
     state.fees = state.students.map((s) => {
@@ -644,22 +651,99 @@
 
   /* ---------- CLASSES ---------- */
   function renderClasses(root) {
-    root.innerHTML = pageHead("Classes", "Classes & Sections", "Overview of each class section.") +
-      `<div class="grid grid--auto">${CLASSES.map((c, i) => {
-        const studs = state.students.filter((s) => s.cls === c);
+    root.innerHTML = pageHead("Classes", "Classes & Sections", "Overview of each class section.",
+      `<button class="btn btn--primary" id="addCls">${icon("plus")}Add New Class</button>`) +
+      `<div class="grid grid--auto" id="clsGrid"></div>`;
+
+    const draw = () => {
+      $("#clsGrid").innerHTML = state.classes.length ? state.classes.map((c, i) => {
+        const studs = state.students.filter((s) => s.cls === c.name);
         const avg = studs.length ? Math.round(studs.reduce((a, s) => a + s.attendance, 0) / studs.length) : 0;
-        const t = state.teachers[i % state.teachers.length];
+        const t = state.teachers.find((x) => x.id === c.teacher);
         return `<div class="card class-card">
-          <div class="class-card__top"><div class="dot-icon tone-${["primary", "success", "info", "warning"][i % 4]}">${icon("book")}</div><span class="badge badge--plain tone-info">Room ${101 + i}</span></div>
-          <h4>${c}</h4>
-          <div class="row"><span>Class teacher</span><b>${esc(t.name)}</b></div>
+          <div class="class-card__top"><div class="dot-icon tone-${["primary", "success", "info", "warning"][i % 4]}">${icon("book")}</div><span class="badge badge--plain tone-info">Room ${esc(c.room || "—")}</span></div>
+          <h4>${esc(c.name)}</h4>
+          <div class="row"><span>Class teacher</span><b>${t ? esc(t.name) : "Not assigned"}</b></div>
           <div class="row"><span>Students</span><b>${studs.length}</b></div>
           <div class="row"><span>Avg. attendance</span><b>${avg}%</b></div>
           <div class="progress"><span style="width:${avg}%"></span></div>
-          <a href="#attendance" class="btn btn--ghost btn--sm" data-cls="${c}">${icon("calendar-check")}Take attendance</a>
+          <div class="class-card__foot">
+            <a href="#attendance" class="btn btn--ghost btn--sm" data-cls="${esc(c.name)}">${icon("calendar-check")}Take attendance</a>
+            <div class="row-actions">
+              <button class="icon-btn" data-act="edit" data-i="${i}" aria-label="Edit class" title="Edit class">${icon("edit")}</button>
+              <button class="icon-btn" data-act="del" data-i="${i}" aria-label="Delete class" title="Delete class" style="color:var(--danger)">${icon("trash")}</button>
+            </div>
+          </div>
         </div>`;
-      }).join("")}</div>`;
-    root.addEventListener("click", (e) => { const a = e.target.closest("[data-cls]"); if (a) attView.cls = a.dataset.cls; });
+      }).join("") : `<div class="card"><div class="empty">${icon("inbox")}No classes yet. Click “Add New Class” to create one.</div></div>`;
+    };
+
+    $("#addCls").addEventListener("click", () => classForm(null, draw));
+    root.addEventListener("click", (e) => {
+      const a = e.target.closest("[data-cls]");
+      if (a) { attView.cls = a.dataset.cls; return; }
+      const b = e.target.closest("#clsGrid button[data-act]"); if (!b) return;
+      const c = state.classes[+b.dataset.i];
+      if (b.dataset.act === "edit") classForm(c, draw);
+      if (b.dataset.act === "del") {
+        const n = state.students.filter((s) => s.cls === c.name).length;
+        confirmDialog(`Delete ${c.name}?${n ? ` Its ${n} student(s) and their fee records will also be removed.` : ""} This cannot be undone.`, () => {
+          const gone = new Set(state.students.filter((s) => s.cls === c.name).map((s) => s.id));
+          state.students = state.students.filter((s) => !gone.has(s.id));
+          state.fees = state.fees.filter((f) => !gone.has(f.id));
+          Object.keys(state.attendance).forEach((k) => { if (k.endsWith("|" + c.name)) delete state.attendance[k]; });
+          state.classes = state.classes.filter((x) => x !== c);
+          saveClasses(); saveStudents(); store.set("fees", state.fees); store.set("attendance", state.attendance);
+          if (attView.cls === c.name) attView.cls = CLASSES[0] || "";
+          if (stuView.cls === c.name) stuView.cls = "";
+          draw(); toast(`${c.name} deleted`, "info");
+        });
+      }
+    });
+    draw();
+  }
+
+  function classForm(c, done) {
+    const edit = !!c;
+    c = c || { name: "", room: "", teacher: state.teachers[0]?.id || "" };
+    openModal(edit ? "Edit Class" : "Add New Class", `
+      <form id="clsForm" novalidate>
+        <div class="form-grid">
+          <div class="field field--full"><label>Class name *</label><input class="input" name="name" value="${esc(c.name)}" required placeholder="e.g. Grade 8-B"/></div>
+          <div class="field"><label>Room *</label><input class="input" name="room" value="${esc(c.room)}" required placeholder="e.g. 108"/></div>
+          <div class="field"><label>Class teacher</label><select class="select" name="teacher"><option value="">Not assigned</option>${state.teachers.map((t) => `<option value="${t.id}" ${t.id === c.teacher ? "selected" : ""}>${esc(t.name)} · ${t.subject}</option>`).join("")}</select></div>
+        </div>
+        <p class="error-text" id="formErr"></p>
+        <div class="form-actions"><button type="button" class="btn btn--ghost" data-close>Cancel</button><button class="btn btn--primary">${icon("save")}${edit ? "Save changes" : "Add class"}</button></div>
+      </form>`, (body) => {
+      $("#clsForm", body).addEventListener("submit", (e) => {
+        e.preventDefault();
+        const f = Object.fromEntries(new FormData(e.target));
+        f.name = f.name.trim(); f.room = f.room.trim();
+        const missing = ["name", "room"].filter((k) => !f[k]);
+        $$(".input", body).forEach((i) => (i.style.borderColor = missing.includes(i.name) ? "var(--danger)" : ""));
+        if (missing.length) { $("#formErr").textContent = "Please fill in all required fields."; return; }
+        if (state.classes.some((x) => x !== c && x.name.toLowerCase() === f.name.toLowerCase())) {
+          $("#formErr").textContent = "A class with this name already exists."; return;
+        }
+        if (edit) {
+          const old = c.name;
+          if (old !== f.name) {
+            // carry the rename through to students, attendance records and filters
+            state.students.forEach((s) => { if (s.cls === old) s.cls = f.name; });
+            Object.keys(state.attendance).forEach((k) => {
+              if (k.endsWith("|" + old)) { state.attendance[k.slice(0, -old.length) + f.name] = state.attendance[k]; delete state.attendance[k]; }
+            });
+            saveStudents(); store.set("attendance", state.attendance);
+            if (attView.cls === old) attView.cls = f.name;
+            if (stuView.cls === old) stuView.cls = f.name;
+          }
+          Object.assign(c, f);
+        } else state.classes.push(f);
+        saveClasses(); closeModal(); done();
+        toast(edit ? "Class updated" : `${f.name} added successfully`);
+      });
+    });
   }
 
   /* ---------- FEES ---------- */
@@ -773,7 +857,7 @@
       saveSettings(); $("#profileName").textContent = s.name; toast("Profile saved");
     });
     $("#resetData").addEventListener("click", () => confirmDialog("Reset all students, attendance and fee records to demo data?", () => {
-      ["students", "attendance", "fees"].forEach((k) => localStorage.removeItem("sams_" + k));
+      ["students", "attendance", "fees", "classes"].forEach((k) => localStorage.removeItem("sams_" + k));
       location.reload();
     }));
   }
