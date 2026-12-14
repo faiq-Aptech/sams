@@ -485,7 +485,8 @@ textarea.input { height: auto; padding: 10px 12px; resize: vertical; }
 .class-card { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
 .class-card__top { display: flex; justify-content: space-between; align-items: center; }
 .class-card h4 { font-size: 17px; }
-.class-card .row { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-2); }
+.class-card__foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto; }
+.class-card .row {display: flex; justify-content: space-between; font-size: 13px; color: var(--text-2); }
 
 /* ================= MODAL ================= */
 .modal { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 20px; visibility: hidden; }
